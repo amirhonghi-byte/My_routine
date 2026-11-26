@@ -463,7 +463,11 @@ function normalizeSchedule(x){
      out[destination].push(task);
    }
  }
- for(const part of Object.keys(groupNames))out[part]=sortTaskListByStart(out[part],part);
+ // Preserve the saved manual order when loading. Sorting here would undo
+ // drag-and-drop ordering every time the page is refreshed.
+ if(scheduleNeedsMigration){
+   for(const part of Object.keys(groupNames))out[part]=sortTaskListByStart(out[part],part);
+ }
  return out;
 }
 function hasScheduleShape(x){return !!x&&typeof x==='object'&&['morning','afternoon','noon','evening','night','work','breaks','returning'].some(g=>Array.isArray(x[g]))}
@@ -556,7 +560,12 @@ document.addEventListener('pointerdown',e=>{const handle=e.target.closest('.drag
 document.addEventListener('pointermove',e=>{if(!dragState||e.pointerId!==dragState.pointerId)return;const target=document.elementsFromPoint(e.clientX,e.clientY).map(node=>node.closest?.('.task')).find(item=>item&&item!==dragState.taskEl&&item.parentElement===dragState.container);if(!target){clearDragMarks();return}dragState.moved=true;clearDragMarks();const r=target.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;target.classList.add(after?'drop-after':'drop-before');if(after)target.after(dragState.taskEl);else target.before(dragState.taskEl)});
 function finishTaskDrag(cancel=false){if(!dragState)return;const state=dragState;dragState=null;state.taskEl.classList.remove('dragging');clearDragMarks();if(cancel||!state.moved){return}const group=Object.keys(targetIds).find(key=>document.getElementById(targetIds[key])===state.container);if(!group)return;const ids=[...state.container.querySelectorAll('.task')].map(el=>el.dataset.task);const byId=new Map(schedules[activeDay][group].map(task=>[task.id,task]));const reordered=ids.map(id=>byId.get(id)).filter(Boolean);if(reordered.length!==schedules[activeDay][group].length){renderTasks();showToast('جابه‌جایی انجام نشد؛ فهرست دوباره بارگذاری شد.');return}const previous=schedules[activeDay][group];schedules[activeDay][group]=reordered;if(saveSchedules()){renderTasks();showToast('ترتیب فعالیت‌ها ذخیره شد.')}else{schedules[activeDay][group]=previous;renderTasks()}}
 document.addEventListener('pointerup',e=>{if(dragState&&e.pointerId===dragState.pointerId)finishTaskDrag(false)});
-document.addEventListener('pointercancel',e=>{if(dragState&&e.pointerId===dragState.pointerId)finishTaskDrag(true)});
+// Even if the browser cancels the pointer (for example during an interruption),
+// keep any reorder already applied to the DOM instead of silently discarding it.
+document.addEventListener('pointercancel',e=>{if(dragState&&e.pointerId===dragState.pointerId)finishTaskDrag(false)});
+// Last-resort safeguard: if the page is closed while a drag is still active,
+// persist the current order synchronously before the document is discarded.
+window.addEventListener('pagehide',()=>{if(dragState)finishTaskDrag(false)});
 function findTask(id){for(const [g,a] of Object.entries(groups)){const t=a.find(x=>x.id===id);if(t)return {...t,_group:g}}return null}
 function updateProgress(){const relevant=busyMode?(busyPlans[activeDay]||[]):allTasks;const done=relevant.filter(t=>busyMode?!!t.done:!!checks[t.id]).length,total=relevant.length,pct=total?Math.round(done/total*100):0;document.getElementById('percent').textContent=fa(pct)+'٪';document.getElementById('progressCaption').textContent=total?`${fa(done)} از ${fa(total)} فعالیت انجام شده`:'برای این روز هنوز فعالیتی تعریف نشده است';document.getElementById('progressBar').style.width=pct+'%';document.getElementById('ringValue').style.strokeDashoffset=176-176*pct/100;document.getElementById('progressTitle').textContent=total?(done===total?'فهرست امروز کامل شد 🎉':busyMode?'فهرست روز شلوغ فعال است':done?'ادامه بده؛ خوب پیش می‌روی':'شروع روز'):'برنامه‌ات را بساز'}
 function switchDay(name){activeDay=name;busyMode=false;renderDays();renderTasks();showNormalView();document.getElementById('profileHint').textContent='برنامه مستقل '+name;}

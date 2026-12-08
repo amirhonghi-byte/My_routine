@@ -225,6 +225,16 @@
     [hidden]{display:none!important}
   
 
+    .global-notes{margin:12px 0 16px;padding:14px 15px 12px;border:1px solid rgba(133,178,191,.15);border-radius:20px;background:linear-gradient(155deg,rgba(20,36,53,.96),rgba(15,26,42,.98));box-shadow:0 10px 28px rgba(0,0,0,.12);position:relative;z-index:1}
+    .global-notes-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+    .global-notes-title{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:12px;font-weight:800}
+    .global-notes-title svg{width:17px;height:17px;color:var(--gold);stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .global-notes-status{font-size:9px;color:var(--muted);white-space:nowrap}
+    #globalNotesInput{display:block;width:100%;min-height:88px;max-height:260px;resize:vertical;padding:10px 11px;border:1px solid rgba(190,211,235,.10);border-radius:12px;background:rgba(7,16,27,.42);color:var(--text);font:inherit;font-size:11px;line-height:1.9;outline:none;transition:border-color .2s,background .2s}
+    #globalNotesInput::placeholder{color:#71869b}
+    #globalNotesInput:focus{border-color:rgba(113,223,193,.42);background:rgba(7,16,27,.58)}
+    @media(max-width:370px){.global-notes{padding:12px}.global-notes-title{font-size:11px}#globalNotesInput{min-height:82px}}
+
     /* Keep modern Persian typography; use the original lightweight interface theme. */
     body,button,input,textarea,select { font-family:'Vazirmatn',Tahoma,sans-serif !important; }
   </style>
@@ -284,6 +294,14 @@
       </div>
     </section>
 
+    <section class="global-notes" aria-labelledby="globalNotesTitle">
+      <div class="global-notes-head">
+        <div class="global-notes-title" id="globalNotesTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8a2 2 0 0 1 2 2v14l-6-3-6 3V6a2 2 0 0 1 2-2Z"/><path d="M9 8h6m-6 4h6"/></svg><span>یادداشت نکات</span></div>
+        <span class="global-notes-status" id="globalNotesStatus" aria-live="polite">مشترک بین همه روزها</span>
+      </div>
+      <textarea id="globalNotesInput" maxlength="3000" placeholder="نکته‌ها، یادآوری‌ها و موارد مهمت را اینجا بنویس..."></textarea>
+    </section>
+
     <div class="profile-switch" id="daySelector" aria-label="انتخاب روز هفته"></div>
     <div class="manage-row"><small id="profileHint">برنامه مستقل این روز</small><button class="manage-btn" id="addFirstTask" type="button">＋ افزودن فعالیت</button></div>
     <div class="manage-row" style="margin-top:8px"><button class="manage-btn" id="copyPlanBtn" type="button">⧉ کپی برنامه این روز به روزهای دیگر</button><button class="manage-btn" id="busyViewBtn" type="button">فهرست روز شلوغ</button><button class="manage-btn danger" id="clearDayBtn" type="button">حذف همه کارهای این روز</button></div>
@@ -336,6 +354,7 @@
 
 <script>
 const STORAGE_SCHEDULE='routine-schedules-manual-v2';
+const STORAGE_GLOBAL_NOTES='routine-global-notes-v1';
 const LEGACY_KEYS=['routine-schedules-manual-v1','routine-schedules-manual-v1-legacy-backup','routine-schedules-v1','routine-schedules'];
 const BACKUP_PREFIX='routine-auto-backup-';
 let storageBlocked=false;
@@ -516,6 +535,7 @@ let activeDay=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long'}).for
 if(!DAYS.some(x=>x[0]===activeDay)){const js=new Date().getDay();activeDay=DAYS.find(x=>x[1]===js)?.[0]||'شنبه'}
 let groups=schedules[activeDay],allTasks=[],activeDateKey=localDateKey(),checks=loadChecks(activeDateKey),editingId=null,selectedIcon='book',busyMode=false;
 let busyPlans=loadBusyPlans();
+let globalNotes=loadGlobalNotes();
 function localDateKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function storageKey(k){return 'daily-routine-checks-v2-'+k}
 function loadChecks(k){try{const a=localStorage.getItem(storageKey(k));if(a)return JSON.parse(a);const b=localStorage.getItem('daily-routine-checks-v1-'+k);if(b){localStorage.setItem(storageKey(k),b);return JSON.parse(b)}return {}}catch(e){return {}}}
@@ -539,6 +559,8 @@ function sortAllSchedules(){
 function saveSchedules(){if(storageBlocked){showToast('ذخیره متوقف شد؛ دادهٔ ناشناخته‌ای پیدا شده و برای جلوگیری از بازنویسی، باید پشتیبان بررسی شود.');return false}try{const previous=localStorage.getItem(STORAGE_SCHEDULE);if(previous)backupRaw(STORAGE_SCHEDULE,previous);localStorage.setItem(STORAGE_SCHEDULE,JSON.stringify({schema:4,days:schedules}));return true}catch(e){showToast('ذخیره برنامه ناموفق بود؛ فضای ذخیره‌سازی را بررسی کن.');return false}}
 function loadBusyPlans(){try{return JSON.parse(localStorage.getItem('routine-busy-plans-v1')||'{}')}catch(e){return {}}}
 function saveBusyPlans(){try{localStorage.setItem('routine-busy-plans-v1',JSON.stringify(busyPlans))}catch(e){showToast('ذخیره فهرست روز شلوغ ناموفق بود.')}}
+function loadGlobalNotes(){try{return localStorage.getItem(STORAGE_GLOBAL_NOTES)||''}catch(e){return ''}}
+function saveGlobalNotes(value){try{localStorage.setItem(STORAGE_GLOBAL_NOTES,String(value));globalNotes=String(value);document.getElementById('globalNotesStatus').textContent='ذخیره شد';return true}catch(e){document.getElementById('globalNotesStatus').textContent='ذخیره ناموفق بود';return false}}
 function fa(n){return String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d])}
 function fmtDuration(n){if(n%60===0)return fa(n/60)+' ساعت';if(n>60)return fa(Math.floor(n/60))+' ساعت و '+fa(n%60)+' دقیقه';return fa(n)+' دقیقه'}
 function addMinutes(time,mins){if(!time)return '';let [h,m]=time.split(':').map(Number),v=(h*60+m+mins)%1440;return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
@@ -694,11 +716,14 @@ function clearCurrentDayNow(){
 window.clearCurrentDayNow=clearCurrentDayNow;
 document.getElementById('clearDayBtn').addEventListener('click',clearCurrentDayNow);
 document.getElementById('copyPlanBtn').addEventListener('click',openCopyDialog);document.getElementById('busyViewBtn').addEventListener('click',()=>busyMode?showNormalView():showBusyView());document.getElementById('leaveBusyBtn').addEventListener('click',()=>{busyMode=false;showNormalView();updateProgress()});
-document.getElementById('backupBtn').addEventListener('click',()=>{const payload={app:'routine-dashboard',version:4,createdAt:new Date().toISOString(),schedules,busyPlans,checks,activeDay};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='routine-backup-'+localDateKey()+'.json';a.click();URL.revokeObjectURL(url);showToast('نسخه پشتیبان دانلود شد.')});
+document.getElementById('backupBtn').addEventListener('click',()=>{const payload={app:'routine-dashboard',version:4,createdAt:new Date().toISOString(),schedules,busyPlans,checks,activeDay,globalNotes};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='routine-backup-'+localDateKey()+'.json';a.click();URL.revokeObjectURL(url);showToast('نسخه پشتیبان دانلود شد.')});
 document.getElementById('resetBtn').addEventListener('click',()=>{if(!confirm('همه تیک‌های برنامه زمان‌بندی‌شده امروز پاک شوند؟'))return;checks={};saveChecks();renderTasks();showToast('تیک‌های برنامه زمان‌بندی‌شده پاک شدند.')});
 document.querySelectorAll('.filters a').forEach(a=>a.addEventListener('click',()=>document.querySelectorAll('.filters a').forEach(x=>x.classList.toggle('active',x===a))));
 let deferredPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e});document.getElementById('installBtn').addEventListener('click',async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null}else if(window.matchMedia('(display-mode: standalone)').matches)showToast('برنامه روی صفحه اصلی نصب شده است.');else showToast('برای نصب وب‌اپ، نسخه باید روی HTTPS باشد.')});
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));
+const globalNotesInput=document.getElementById('globalNotesInput');
+globalNotesInput.value=globalNotes;
+globalNotesInput.addEventListener('input',()=>{document.getElementById('globalNotesStatus').textContent='در حال ذخیره...';saveGlobalNotes(globalNotesInput.value)});
 renderDays();renderTasks();if(scheduleNeedsMigration&&!storageBlocked)saveSchedules();else if(!localStorage.getItem(STORAGE_SCHEDULE)&&!storageBlocked)saveSchedules();if(storageBlocked)showToast('دادهٔ ذخیره‌شده با ساختار ناشناخته پیدا شد؛ تا بررسی، ذخیره‌سازی متوقف است.');updateDailyMessage();updateClock();setInterval(updateClock,30000);
 </script>
 </body>

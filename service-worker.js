@@ -1,4 +1,4 @@
-const CACHE_NAME = 'routine-daily-v24';
+const CACHE_NAME = 'routine-daily-v25';
 
 const CORE_FILES = [
   './',

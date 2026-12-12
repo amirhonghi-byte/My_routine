@@ -326,7 +326,7 @@
 
     <footer class="footer">
       <span>وضعیت فعالیت‌ها روی همین دستگاه ذخیره می‌شود.</span>
-      <button class="reset" id="backupBtn" type="button">گرفتن نسخه پشتیبان</button><button class="reset" id="resetBtn">پاک‌کردن تیک‌های امروز</button>
+      <button class="reset" id="backupBtn" type="button">خروجی گرفتن از اطلاعات برنامه</button><button class="reset" id="resetBtn">پاک‌کردن تیک‌های امروز</button>
     </footer>
     <div class="footer" style="padding-top:0;justify-content:flex-start"><button class="install" id="installBtn">افزودن به صفحه اصلی</button></div>
   </main>
@@ -716,7 +716,51 @@ function clearCurrentDayNow(){
 window.clearCurrentDayNow=clearCurrentDayNow;
 document.getElementById('clearDayBtn').addEventListener('click',clearCurrentDayNow);
 document.getElementById('copyPlanBtn').addEventListener('click',openCopyDialog);document.getElementById('busyViewBtn').addEventListener('click',()=>busyMode?showNormalView():showBusyView());document.getElementById('leaveBusyBtn').addEventListener('click',()=>{busyMode=false;showNormalView();updateProgress()});
-document.getElementById('backupBtn').addEventListener('click',()=>{const payload={app:'routine-dashboard',version:4,createdAt:new Date().toISOString(),schedules,busyPlans,checks,activeDay,globalNotes};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='routine-backup-'+localDateKey()+'.json';a.click();URL.revokeObjectURL(url);showToast('نسخه پشتیبان دانلود شد.')});
+function exportRoutineData(){
+  // Export all app-owned local data, including completion marks from previous dates.
+  const storage={};
+  const checksByDate={};
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(!key)continue;
+      if(key.startsWith('routine-')||key.startsWith('daily-routine-checks-')){
+        const value=localStorage.getItem(key);
+        storage[key]=value;
+        const match=key.match(/^daily-routine-checks-v[12]-(\d{4}-\d{2}-\d{2})$/);
+        if(match){try{checksByDate[match[1]]=JSON.parse(value)}catch(e){checksByDate[match[1]]=value}}
+      }
+    }
+  }catch(e){showToast('خواندن اطلاعات برای خروجی گرفتن ناموفق بود.');return}
+  const payload={
+    app:'routine-dashboard',
+    format:'routine-dashboard-backup',
+    formatVersion:5,
+    exportedAt:new Date().toISOString(),
+    description:'پشتیبان اطلاعات برنامه‌ریزی؛ فایل JSON متنی و قابل‌خواندن است.',
+    data:{
+      schedules,
+      busyPlans,
+      globalNotes,
+      activeDay,
+      checksByDate,
+      storage
+    }
+  };
+  try{
+    const blob=new Blob(['\uFEFF',JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='routine-data-'+localDateKey()+'.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    showToast('فایل اطلاعات برنامه دانلود شد. می‌توانی آن را ارسال کنی.');
+  }catch(e){showToast('ساخت فایل خروجی ناموفق بود.');}
+}
+document.getElementById('backupBtn').addEventListener('click',exportRoutineData);
 document.getElementById('resetBtn').addEventListener('click',()=>{if(!confirm('همه تیک‌های برنامه زمان‌بندی‌شده امروز پاک شوند؟'))return;checks={};saveChecks();renderTasks();showToast('تیک‌های برنامه زمان‌بندی‌شده پاک شدند.')});
 document.querySelectorAll('.filters a').forEach(a=>a.addEventListener('click',()=>document.querySelectorAll('.filters a').forEach(x=>x.classList.toggle('active',x===a))));
 let deferredPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e});document.getElementById('installBtn').addEventListener('click',async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null}else if(window.matchMedia('(display-mode: standalone)').matches)showToast('برنامه روی صفحه اصلی نصب شده است.');else showToast('برای نصب وب‌اپ، نسخه باید روی HTTPS باشد.')});
